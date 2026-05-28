@@ -12,7 +12,11 @@ conda install bioconda::eggs
 eggs -h
 ```
 
-## Please CITE
+## License 
+
+This project is licensed under the [MIT License](./LICENSE).
+
+## Please Cite
 
 ```
 @article{10.1093/bioadv/vbag125,
@@ -27,7 +31,3 @@ eggs -h
     url = {https://doi.org/10.1093/bioadv/vbag125},
 }
 ```
-
-## License 
-
-This project is licensed under the [MIT License](./LICENSE).
