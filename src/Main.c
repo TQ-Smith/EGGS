@@ -15,8 +15,13 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 
-// Easy random uniform float with [0, 1)
-#define rand() ((float) rand() / (float) (RAND_MAX))
+// The one random number generator for the run. Created in main from --seed.
+static gsl_rng* rng = NULL;
+
+// Random uniform double in [0, 1).
+static double runif(void) {
+    return gsl_rng_uniform(rng);
+}
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
@@ -314,8 +319,9 @@ void print_vcf_header(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile f
     // If -r was used, explicitly print values.
     if (eggsConfig -> betaMissing != NULL)
         gzprintf(fpOut, "##-b=%lf,%lf\n", eggsConfig -> meanMissing, eggsConfig -> stdMissing);
-    // Print user command.
+    // Print user command and the seed, so a run without --seed can be repeated.
     gzprintf(fpOut, "##eggsCommand=%s\n", eggsConfig -> command);
+    gzprintf(fpOut, "##eggsSeed=%lu\n", eggsConfig -> seed);
     gzprintf(fpOut, "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT"); 
     // An ms-replicate was provided and we generate simple sample names by index.
     if (replicate -> sampleNames == NULL || eggsConfig -> hap) {
@@ -370,12 +376,12 @@ void print_record(Record_t* record, CompactBitset* mask, EggsConfig_t* eggsConfi
     int tempInt = 0;
     // Flag is set if biallelic site should be unpolarized.
     bool swapStates = false;
-    if (eggsConfig -> unpolarize > 0 && record -> numAlleles == 2 && rand() < eggsConfig -> unpolarize)
+    if (eggsConfig -> unpolarize > 0 && record -> numAlleles == 2 && runif() < eggsConfig -> unpolarize)
         swapStates = true;
 
     // Flag to set if biallelic site should be deanimated.
     bool isTransition = false;
-    if (eggsConfig -> probTransition != 0 && record -> numAlleles == 2 && rand() < eggsConfig -> probTransition)
+    if (eggsConfig -> probTransition != 0 && record -> numAlleles == 2 && runif() < eggsConfig -> probTransition)
         isTransition = true;
 
     for (int i = 0; i < record -> numSamples; i++) {
@@ -390,7 +396,7 @@ void print_record(Record_t* record, CompactBitset* mask, EggsConfig_t* eggsConfi
             // If genotypes should be unphased with a 50/50 chance.
             if (eggsConfig -> unphase && !eggsConfig -> pseudohap) {
                 record -> genotypes[i].isPhased = false;
-                if (eggsConfig -> unphase == 1 && rand() < 0.5) {
+                if (eggsConfig -> unphase == 1 && runif() < 0.5) {
                     tempInt = record -> genotypes[i].left;
                     record -> genotypes[i].left =  record -> genotypes[i].right;
                     record -> genotypes[i].right = tempInt;
@@ -408,9 +414,9 @@ void print_record(Record_t* record, CompactBitset* mask, EggsConfig_t* eggsConfi
                 record -> genotypes[i].right ^= 1;
 
             // If the site should be demainated.
-            if (isTransition && record -> genotypes[i].left == 0 && rand() < eggsConfig -> probDeamination)
+            if (isTransition && record -> genotypes[i].left == 0 && runif() < eggsConfig -> probDeamination)
                 record -> genotypes[i].left = 1;
-            if (isTransition && record -> genotypes[i].right == 0 && rand() < eggsConfig -> probDeamination)
+            if (isTransition && record -> genotypes[i].right == 0 && runif() < eggsConfig -> probDeamination)
                 record -> genotypes[i].right = 1;
 
             // If pseudohap is set, then randomly pick one allele.
@@ -421,7 +427,7 @@ void print_record(Record_t* record, CompactBitset* mask, EggsConfig_t* eggsConfi
                 else if (record -> genotypes[i].right == MISSING && record -> genotypes[i].left != MISSING)
                     record -> genotypes[i].right = record -> genotypes[i].left;
                 else {
-                    if (rand() < 0.5)
+                    if (runif() < 0.5)
                         record -> genotypes[i].right = record -> genotypes[i].left;
                     else
                         record -> genotypes[i].left = record -> genotypes[i].right;
@@ -430,9 +436,9 @@ void print_record(Record_t* record, CompactBitset* mask, EggsConfig_t* eggsConfi
 
             // If sequencing error.
             if (!eggsConfig -> pseudohap && eggsConfig -> probTransition == 0 && record -> numAlleles == 2 && eggsConfig -> seqerr > 0) {
-                if (record -> genotypes[i].left != MISSING && rand() < eggsConfig -> seqerr)
+                if (record -> genotypes[i].left != MISSING && runif() < eggsConfig -> seqerr)
                     record -> genotypes[i].left ^= 1;
-                if (record -> genotypes[i].right != MISSING && rand() < eggsConfig -> seqerr)
+                if (record -> genotypes[i].right != MISSING && runif() < eggsConfig -> seqerr)
                     record -> genotypes[i].right ^= 1;
             }
 
@@ -478,12 +484,12 @@ void print_ms_replicate(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile
         int tempInt = 0;
         // Flag is set if biallelic site should be unpolarized.
         bool swapStates = false;
-        if (eggsConfig -> unpolarize > 0 && rand() < eggsConfig -> unpolarize)
+        if (eggsConfig -> unpolarize > 0 && runif() < eggsConfig -> unpolarize)
             swapStates = true;
 
         // Flag to set if biallelic site should be deanimated.
         bool isTransition = false;
-        if (eggsConfig -> probTransition != 0 && rand() < eggsConfig -> probTransition)
+        if (eggsConfig -> probTransition != 0 && runif() < eggsConfig -> probTransition)
             isTransition = true;
 
         for (int i = 0; i < temp -> numSamples; i++) {
@@ -497,7 +503,7 @@ void print_ms_replicate(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile
             // If genotypes should be unphased with a 50/50 chance.
             if (eggsConfig -> unphase && !eggsConfig -> pseudohap) {
                 temp -> genotypes[i].isPhased = false;
-                if (eggsConfig -> unphase == 1 && rand() < 0.5) {
+                if (eggsConfig -> unphase == 1 && runif() < 0.5) {
                     tempInt = temp -> genotypes[i].left;
                     temp -> genotypes[i].left =  temp -> genotypes[i].right;
                     temp -> genotypes[i].right = tempInt;
@@ -514,9 +520,9 @@ void print_ms_replicate(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile
                 temp -> genotypes[i].right ^= 1;
 
             // If the site should be demainated.
-            if (isTransition && temp -> genotypes[i].left == 0 && rand() < eggsConfig -> probDeamination)
+            if (isTransition && temp -> genotypes[i].left == 0 && runif() < eggsConfig -> probDeamination)
                 temp -> genotypes[i].left = 1;
-            if (isTransition && temp -> genotypes[i].right == 0 && rand() < eggsConfig -> probDeamination)
+            if (isTransition && temp -> genotypes[i].right == 0 && runif() < eggsConfig -> probDeamination)
                 temp -> genotypes[i].right = 1;
 
             // If pseudohap is set, then randomly pick one allele.
@@ -527,7 +533,7 @@ void print_ms_replicate(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile
                 else if (temp -> genotypes[i].right == MISSING && temp -> genotypes[i].left != MISSING)
                     temp -> genotypes[i].right = temp -> genotypes[i].left;
                 else {
-                    if (rand() < 0.5)
+                    if (runif() < 0.5)
                         temp -> genotypes[i].right = temp -> genotypes[i].left;
                     else
                         temp -> genotypes[i].left = temp -> genotypes[i].right;
@@ -536,9 +542,9 @@ void print_ms_replicate(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile
 
             // If sequencing error.
             if (!eggsConfig -> pseudohap && eggsConfig -> probTransition == 0 && eggsConfig -> seqerr > 0) {
-                if (temp -> genotypes[i].left != MISSING && rand() < eggsConfig -> seqerr)
+                if (temp -> genotypes[i].left != MISSING && runif() < eggsConfig -> seqerr)
                     temp -> genotypes[i].left ^= 1;
-                if (temp -> genotypes[i].right != MISSING && rand() < eggsConfig -> seqerr)
+                if (temp -> genotypes[i].right != MISSING && runif() < eggsConfig -> seqerr)
                     temp -> genotypes[i].right ^= 1;
             }
         }
@@ -736,8 +742,6 @@ void get_mu_sigma(InputStream_t* inputStream, double* mu, double* sigma) {
 
 int main(int argc, char* argv[]) {
 
-    srand(time(NULL));
-
     // Get CLI configuration.
     EggsConfig_t* eggsConfig = init_eggs_configuration(argc, argv);
     
@@ -804,6 +808,11 @@ int main(int argc, char* argv[]) {
         return -1;
     }
     
+    // Create the random number generator. mt19937 is named directly, rather than through
+    //  gsl_rng_env_setup, so that GSL_RNG_TYPE and GSL_RNG_SEED cannot change the stream.
+    rng = gsl_rng_alloc(gsl_rng_mt19937);
+    gsl_rng_set(rng, eggsConfig -> seed);
+
     // Read in masktribution for EGGS's method.
     MissingMask_t* mask = NULL;
     InputStream_t* maskInput = NULL;
@@ -811,16 +820,12 @@ int main(int argc, char* argv[]) {
     if (eggsConfig -> maskFile != NULL) {
         maskInput = init_input_stream(eggsConfig -> maskFile);
         missingReplicate = init_vcf_replicate(maskInput, true);
-        mask = init_missing_mask(missingReplicate, maskInput);
+        mask = init_missing_mask(missingReplicate, maskInput, rng);
     // Use empirical distribution.
     } else if (eggsConfig -> randomMissing != NULL) {
         mask = calloc(1, sizeof(MissingMask_t));
         // Random masktribution just needs rng.
-        gsl_rng_env_setup();
-        const gsl_rng_type* T = gsl_rng_default;
-        gsl_rng* r = gsl_rng_alloc(T);
-        gsl_rng_set(r, time(NULL));
-        mask -> r = r;
+        mask -> r = rng;
         // Calculate the empirical. Repurpose blockMissing in mask.
         maskInput = init_input_stream(eggsConfig -> randomMissing);
         missingReplicate = init_vcf_replicate(maskInput, true);
@@ -829,11 +834,7 @@ int main(int argc, char* argv[]) {
     } else if (eggsConfig -> betaMissing != NULL) {
         mask = calloc(1, sizeof(MissingMask_t));
         // Beta masktribution just needs rng.
-        gsl_rng_env_setup();
-        const gsl_rng_type* T = gsl_rng_default;
-        gsl_rng* r = gsl_rng_alloc(T);
-        gsl_rng_set(r, time(NULL));
-        mask -> r = r;
+        mask -> r = rng;
     }
     destroy_input_stream(maskInput);
     destroy_replicate(missingReplicate);
@@ -849,6 +850,7 @@ int main(int argc, char* argv[]) {
             destroy_input_stream(inputStream);
             destroy_eggs_configuration(eggsConfig);
             destroy_missing_mask(mask);
+            gsl_rng_free(rng);
             return 0;
         }
 
@@ -939,6 +941,7 @@ int main(int argc, char* argv[]) {
     destroy_eggs_configuration(eggsConfig);
     destroy_input_stream(inputStream);
     destroy_missing_mask(mask);
+    gsl_rng_free(rng);
 
     return 0;
 }

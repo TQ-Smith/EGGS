@@ -21,6 +21,7 @@ typedef struct {
     // Number of samples/records in the VCF.
     int numSamples;
     int numRecords;
+    // The program's random number generator. Owned by main, not freed here.
     gsl_rng* r;  
     // Holds by sample prob of missing.
     double* blockMissing;
@@ -33,8 +34,9 @@ void shuffle_real_array(gsl_rng* r, int* array, int n);
 // Accepts:
 //  Replicate_t* replicate -> A replicate. Only header is read.
 //  InputStream_t* inputStream -> The input stream to the VCF.
+//  gsl_rng* r -> The random number generator to draw from.
 // Returns: MissingMask_t*, sets bit for sample if missing at each site.
-MissingMask_t* init_missing_mask(Replicate_t* replicate, InputStream_t* inputStream);
+MissingMask_t* init_missing_mask(Replicate_t* replicate, InputStream_t* inputStream, gsl_rng* r);
 
 // Get the mask for the current site.
 // Accepts:

@@ -53,6 +53,8 @@ typedef struct {
     char* command;
     // Keep INFO tags in VCF.
     bool keep;
+    // Seed for the random number generator. Set from the clock and process ID if --seed is not given.
+    unsigned long seed;
     // Help flag.
     bool help;
 } EggsConfig_t;
