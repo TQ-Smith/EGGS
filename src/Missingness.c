@@ -6,7 +6,6 @@
 // Purpose: Mask out genotypes in replicates.
 
 #include "Missingness.h"
-#include <time.h>
 #include <math.h>
 
 double uniform(gsl_rng* r, double min, double max) {
@@ -23,7 +22,7 @@ void shuffle_real_array(gsl_rng* r, int* array, int n) {
     }
 }
 
-MissingMask_t* init_missing_mask(Replicate_t* replicate, InputStream_t* inputStream) {
+MissingMask_t* init_missing_mask(Replicate_t* replicate, InputStream_t* inputStream, gsl_rng* r) {
     if (replicate == NULL)
         return NULL;
     if (inputStream == NULL)
@@ -51,11 +50,6 @@ MissingMask_t* init_missing_mask(Replicate_t* replicate, InputStream_t* inputStr
     }
     destroy_record(record);
 
-    // Create RNG.
-    gsl_rng_env_setup();
-    const gsl_rng_type* T = gsl_rng_default;
-    gsl_rng* r = gsl_rng_alloc(T);
-    gsl_rng_set(r, time(NULL));
     mask -> r = r;
     
     return mask;
@@ -98,8 +92,6 @@ void get_mask_for_next_site(MissingMask_t* mask, CompactBitset* cb, int numRecor
 void destroy_missing_mask(MissingMask_t* mask) {
     if (mask == NULL)
         return;
-    if (mask -> r != NULL)
-        gsl_rng_free(mask -> r);
     if (mask -> blockMissing != NULL)
         free(mask -> blockMissing);
     if (kv_size(mask -> mask) != 0) {

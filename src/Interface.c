@@ -10,6 +10,9 @@
 #include "ketopt.h"
 #include <unistd.h>
 #include "kstring.h"
+#include <ctype.h>
+#include <errno.h>
+#include <sys/time.h>
 
 // Our help menu.
 void print_help() {
@@ -53,8 +56,14 @@ void print_help() {
     fprintf(stderr, "                                        With -o, produce .ind.tsv and .loci.tsv files.\n");
     fprintf(stderr, "                                        Ignore other options. Only used with VCF input.\n");
     fprintf(stderr, "    -k,--keep                       Keep INFO tags in header and in VCF records.\n");
+    fprintf(stderr, "    --seed          INT             Seed for the random number generator, an integer in [0, 4294967295].\n");
+    fprintf(stderr, "                                        Default is drawn from the clock and process ID. The seed used\n");
+    fprintf(stderr, "                                        is written to the VCF header as ##eggsSeed.\n");
     fprintf(stderr, "\n");
 }
+
+// --seed has no short form, so it gets a value outside the ASCII range.
+#define OPT_SEED 300
 
 // Our options.
 static ko_longopt_t long_options[] = {
@@ -74,6 +83,7 @@ static ko_longopt_t long_options[] = {
     {"stats",           ko_no_argument,         't'},
     {"keep",            ko_no_argument,         'k'},
     {"seqerr",          ko_required_argument,   'g'},
+    {"seed",            ko_required_argument,   OPT_SEED},
     {0, 0, 0}
 };
 
@@ -86,6 +96,40 @@ bool doesExist(char* fileNames) {
     bool exist = (access(genoFile, F_OK) == 0) && (access(snpFile, F_OK) == 0) && (access(indFile, F_OK) == 0);
     free(files);
     return exist;
+}
+
+// Parse the --seed argument.
+// Accepts:
+//  const char* arg -> The string given to --seed.
+//  unsigned long* seed -> Set to the parsed value.
+// Returns: 0, if arg is an integer in [0, 4294967295]. -1, otherwise.
+int parse_seed(const char* arg, unsigned long* seed) {
+    // strtoul accepts a sign and leading whitespace, so require the first character to be a digit.
+    if (arg == NULL || !isdigit((unsigned char) arg[0]))
+        return -1;
+    char* end = NULL;
+    errno = 0;
+    unsigned long long value = strtoull(arg, &end, 10);
+    if (errno != 0 || *end != '\0' || value > 4294967295ULL)
+        return -1;
+    *seed = (unsigned long) value;
+    return 0;
+}
+
+// Default seed when --seed is not given. Uses the clock in microseconds and the process ID,
+//  so runs started in the same second (e.g., a job array) still get different seeds.
+//  The two are mixed with the splitmix64 finalizer and the low 32 bits are kept,
+//  since GSL's mt19937 only uses 32 bits of the seed.
+// Returns: unsigned long, the seed in [0, 4294967295].
+unsigned long default_seed(void) {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    unsigned long long x = (unsigned long long) tv.tv_sec * 1000000ULL + (unsigned long long) tv.tv_usec;
+    x ^= (unsigned long long) getpid() << 40;
+    x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;
+    x ^= x >> 27; x *= 0x94d049bb133111ebULL;
+    x ^= x >> 31;
+    return (unsigned long) (x & 0xffffffffULL);
 }
 
 // Accepts parsed parameters from user and ensures they are valid.
@@ -211,6 +255,7 @@ EggsConfig_t* init_eggs_configuration(int argc, char *argv[]) {
     eggsConfig -> keep = false;
     eggsConfig -> help = false;
     eggsConfig -> command = NULL;
+    eggsConfig -> seed = default_seed();
 
     // Get parameters from user.
     options = KETOPT_INIT;
@@ -232,6 +277,13 @@ EggsConfig_t* init_eggs_configuration(int argc, char *argv[]) {
             case 'x': eggsConfig -> msOutput = true; break;
             case 'k': eggsConfig -> keep = true; break;
             case 't': eggsConfig -> stats = true; break;
+            case OPT_SEED:
+                if (parse_seed(options.arg, &(eggsConfig -> seed)) != 0) {
+                    fprintf(stderr, "--seed must be an integer in [0, 4294967295]. Exiting!\n");
+                    destroy_eggs_configuration(eggsConfig);
+                    return NULL;
+                }
+                break;
         }
 	}
     
