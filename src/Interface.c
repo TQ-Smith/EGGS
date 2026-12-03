@@ -17,7 +17,7 @@
 // Our help menu.
 void print_help() {
     fprintf(stderr, "\n");
-    fprintf(stderr, "EGGS v1.0.0\n");
+    fprintf(stderr, "EGGS v1.1.0\n");
     fprintf(stderr, "---------\n\n");
     fprintf(stderr, "Written by T. Quinn Smith\n");
     fprintf(stderr, "Principal Investigator: Zachary A. Szpiech\n");
@@ -69,7 +69,7 @@ void print_help() {
 static ko_longopt_t long_options[] = {
     {"help",            ko_no_argument,         'h'},
     {"eigenstrat",      ko_required_argument,   'e'},
-    {"unphase",         ko_no_argument,         'u'},
+    {"unphase",         ko_required_argument,   'u'},
     {"unpolarize",      ko_required_argument,   'p'},
     {"pseudohap",       ko_no_argument,         's'},
     {"out",             ko_required_argument,   'o'},
@@ -78,7 +78,7 @@ static ko_longopt_t long_options[] = {
     {"random",          ko_required_argument,   'r'},
     {"length",          ko_required_argument,   'l'},
     {"hap",             ko_no_argument,         'a'},
-    {"deamin",          ko_required_argument,   'b'},
+    {"deamin",          ko_required_argument,   'd'},
     {"ms",              ko_no_argument,         'x'},
     {"stats",           ko_no_argument,         't'},
     {"keep",            ko_no_argument,         'k'},
@@ -173,7 +173,7 @@ int check_configuration(EggsConfig_t* eggsConfig) {
     }
     // Valid polarization probability.
     if (eggsConfig -> unpolarize < 0 || eggsConfig -> unpolarize >= 1) {
-        fprintf(stderr, "-g must be positive real number less than 1. Exiting!\n");
+        fprintf(stderr, "-p must be positive real number less than 1. Exiting!\n");
         return -1;
     }
     // If beta was given and files does not exists, then parse values directly.
@@ -183,14 +183,14 @@ int check_configuration(EggsConfig_t* eggsConfig) {
         eggsConfig -> meanMissing = strtod(meanstd, &next);
         // Ensure mean and stder were given seperated by a comma.
         if (meanstd == next || next[0] != ',') {
-            fprintf(stderr, "-r must be given two positive real numbers seperated by a comma. Exiting!\n");
+            fprintf(stderr, "-b must be given two positive real numbers seperated by a comma. Exiting!\n");
             free(meanstd);
             return -1;
         }
         eggsConfig -> stdMissing = strtod(next + 1, (char**) NULL);
         // Make sure mean and stder are valid for a beta distribution.
         if (eggsConfig -> meanMissing >= 1 || eggsConfig -> meanMissing <= 0 || eggsConfig -> stdMissing <= 0 || eggsConfig -> stdMissing * eggsConfig -> stdMissing >= eggsConfig -> meanMissing * (1 - eggsConfig -> meanMissing)) {
-            fprintf(stderr, "-r must satisfy parameters for a beta distribution. Exiting!\n");
+            fprintf(stderr, "-b must satisfy parameters for a beta distribution. Exiting!\n");
             free(meanstd);
             return -1;
         }

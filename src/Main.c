@@ -396,14 +396,18 @@ void print_record(Record_t* record, CompactBitset* mask, EggsConfig_t* eggsConfi
             // If genotypes should be unphased with a 50/50 chance.
             if (eggsConfig -> unphase && !eggsConfig -> pseudohap) {
                 record -> genotypes[i].isPhased = false;
-                if (eggsConfig -> unphase == 1 && runif() < 0.5) {
-                    tempInt = record -> genotypes[i].left;
-                    record -> genotypes[i].left =  record -> genotypes[i].right;
-                    record -> genotypes[i].right = tempInt;
+                // For 1, swap the alleles with probability 0.5 and otherwise leave them.
+                if (eggsConfig -> unphase == 1) {
+                    if (runif() < 0.5) {
+                        tempInt = record -> genotypes[i].left;
+                        record -> genotypes[i].left = record -> genotypes[i].right;
+                        record -> genotypes[i].right = tempInt;
+                    }
+                // For 2, place the alleles in ascending order.
                 } else {
                     tempInt = MIN(record -> genotypes[i].left, record -> genotypes[i].right);
                     record -> genotypes[i].right = MAX(record -> genotypes[i].left, record -> genotypes[i].right);
-                    record -> genotypes[i].left =  tempInt;
+                    record -> genotypes[i].left = tempInt;
                 }
             }
 
@@ -503,10 +507,14 @@ void print_ms_replicate(Replicate_t* replicate, EggsConfig_t* eggsConfig, gzFile
             // If genotypes should be unphased with a 50/50 chance.
             if (eggsConfig -> unphase && !eggsConfig -> pseudohap) {
                 temp -> genotypes[i].isPhased = false;
-                if (eggsConfig -> unphase == 1 && runif() < 0.5) {
-                    tempInt = temp -> genotypes[i].left;
-                    temp -> genotypes[i].left =  temp -> genotypes[i].right;
-                    temp -> genotypes[i].right = tempInt;
+                // For 1, swap the alleles with probability 0.5 and otherwise leave them.
+                if (eggsConfig -> unphase == 1) {
+                    if (runif() < 0.5) {
+                        tempInt = temp -> genotypes[i].left;
+                        temp -> genotypes[i].left = temp -> genotypes[i].right;
+                        temp -> genotypes[i].right = tempInt;
+                    }
+                // For 2, place the alleles in ascending order.
                 } else {
                     tempInt = MIN(temp -> genotypes[i].left, temp -> genotypes[i].right);
                     temp -> genotypes[i].right = MAX(temp -> genotypes[i].left, temp -> genotypes[i].right);
